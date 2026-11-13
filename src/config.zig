@@ -1351,3 +1351,136 @@ test "Config.withCredentials safe with stack buffers" {
     _ = try cfg.withCredentials(std.testing.allocator, &stack_user, &stack_pass);
     cfg.deinit(std.testing.allocator);
 }
+
+// =============================================================================
+// SONNY-6494: host grammar (docs/DSN.md, "Host Specification"), shared with
+// geode's src/client/host_port.zig:
+//   host | host:port | [ipv6] | [ipv6]:port, ipv6 may carry a zone
+// An unbracketed host with more than one colon, text after `]` other than
+// `:port`, and brackets around anything but an IPv6 literal are InvalidDSN;
+// a port that is not 1-5 ASCII digits <= 65535 is InvalidPort. Both hold
+// in lenient and strict mode: no port is replaced by a default.
+// =============================================================================
+
+fn expectDsnError(want: anyerror, dsn: []const u8) !void {
+    std.testing.expectError(want, parseDSN(std.testing.allocator, dsn)) catch |err| {
+        std.debug.print("parseDSN(\"{s}\") did not fail with {s}\n", .{ dsn, @errorName(want) });
+        return err;
+    };
+    std.testing.expectError(want, parseDSNStrict(std.testing.allocator, dsn)) catch |err| {
+        std.debug.print("parseDSNStrict(\"{s}\") did not fail with {s}\n", .{ dsn, @errorName(want) });
+        return err;
+    };
+}
+
+test "SONNY-6494: an unbracketed IPv6 host or a malformed bracket is InvalidDSN in both modes" {
+    for ([_][]const u8{
+        "::1",
+        "::1:3141",
+        "2001:db8::1",
+        "2001:db8::1:3141/g",
+        "quic://::1:3141",
+        "quic://admin:secret@::1:3141/g",
+        "[::1]3141",
+        "[::1]3141/g",
+        "quic://admin:secret@[::1]3141/g",
+        "[::1]x",
+        "[::1",
+        "quic://[::1",
+        "[127.0.0.1]:3141",
+        "[localhost]:3141",
+        "[]",
+        "[]:3141",
+        "host]:3141",
+        "quic://:3141",
+        ":3141",
+        "quic://",
+        "quic://admin:secret@",
+    }) |dsn| try expectDsnError(error.InvalidDSN, dsn);
+}
+
+test "SONNY-6494: a port that is not 1-5 digits <= 65535 is InvalidPort in both modes" {
+    for ([_][]const u8{
+        "h:http",
+        "h:+80",
+        "h:-1",
+        "h:3_141",
+        "h:",
+        "h:70000",
+        "h:123456",
+        "h:003141x",
+        "localhost:invalid",
+        "[::1]:",
+        "[::1]:abc",
+        "[::1]:+80",
+        "[::1]:3141]",
+        "quic://admin:secret@h:http/g",
+        "grpc://h:99999",
+    }) |dsn| try expectDsnError(error.InvalidPort, dsn);
+}
+
+test "SONNY-6494: every documented DSN form parses the same in both modes" {
+    const Case = struct {
+        dsn: []const u8,
+        host: []const u8,
+        port: u16,
+        graph: ?[]const u8 = null,
+        transport: Transport = .quic,
+    };
+    const cases = [_]Case{
+        // README.md / CLAUDE.md
+        .{ .dsn = "quic://admin:secret@localhost:3141?insecure_tls_skip_verify=true", .host = "localhost", .port = 3141 },
+        .{ .dsn = "grpc://localhost:50051?tls=false", .host = "localhost", .port = 50051, .transport = .grpc },
+        .{ .dsn = "localhost:3141", .host = "localhost", .port = 3141 },
+        .{ .dsn = "quic://db.example.com:3141?page_size=500&timeout=60000", .host = "db.example.com", .port = 3141 },
+        .{ .dsn = "localhost:8443", .host = "localhost", .port = 8443 },
+        // geode docs/DSN.md
+        .{ .dsn = "quic://192.168.1.100:3141", .host = "192.168.1.100", .port = 3141 },
+        .{ .dsn = "quic://127.0.0.1:3141", .host = "127.0.0.1", .port = 3141 },
+        .{ .dsn = "quic://[::1]:3141", .host = "::1", .port = 3141 },
+        .{ .dsn = "grpc://[2001:db8::1]:50051", .host = "2001:db8::1", .port = 50051, .transport = .grpc },
+        .{ .dsn = "quic://[fe80::1%eth0]:3141", .host = "fe80::1%eth0", .port = 3141 },
+        .{ .dsn = "quic://localhost:3141", .host = "localhost", .port = 3141 },
+        .{ .dsn = "quic://geode.example.com:3141", .host = "geode.example.com", .port = 3141 },
+        .{ .dsn = "quic://localhost:3141/social", .host = "localhost", .port = 3141, .graph = "social" },
+        .{ .dsn = "quic://admin:secret@geode.example.com:3141/analytics?page_size=500&hello_name=reporting-service", .host = "geode.example.com", .port = 3141, .graph = "analytics" },
+        .{ .dsn = "grpc://localhost:50051/my-graph?ca=/path/to/ca.crt&cert=/path/to/client.crt&key=/path/to/client.key", .host = "localhost", .port = 50051, .graph = "my-graph", .transport = .grpc },
+        .{ .dsn = "grpc://localhost:50051?tls=0", .host = "localhost", .port = 50051, .transport = .grpc },
+        .{ .dsn = "quic://admin:secret@[2001:db8::1]:3141/social", .host = "2001:db8::1", .port = 3141, .graph = "social" },
+        // host-only and bracketed forms take the scheme's default port
+        .{ .dsn = "myserver", .host = "myserver", .port = 3141 },
+        .{ .dsn = "quic://localhost", .host = "localhost", .port = 3141 },
+        .{ .dsn = "grpc://localhost", .host = "localhost", .port = 50051, .transport = .grpc },
+        .{ .dsn = "[::1]", .host = "::1", .port = 3141 },
+        .{ .dsn = "grpc://[::1]", .host = "::1", .port = 50051, .transport = .grpc },
+        .{ .dsn = "[::1]:3141", .host = "::1", .port = 3141 },
+        .{ .dsn = "[::1]:3141/g", .host = "::1", .port = 3141, .graph = "g" },
+        .{ .dsn = "[::1]/g", .host = "::1", .port = 3141, .graph = "g" },
+        .{ .dsn = "[fe80::1%eth0]:3141/g", .host = "fe80::1%eth0", .port = 3141, .graph = "g" },
+        .{ .dsn = "[::ffff:192.0.2.1]:3141", .host = "::ffff:192.0.2.1", .port = 3141 },
+        // the port boundaries geode's host_port.parsePort accepts
+        .{ .dsn = "h:0", .host = "h", .port = 0 },
+        .{ .dsn = "h:1", .host = "h", .port = 1 },
+        .{ .dsn = "h:65535", .host = "h", .port = 65535 },
+        .{ .dsn = "h:03141", .host = "h", .port = 3141 },
+    };
+    for (cases) |c| {
+        for ([_]bool{ false, true }) |strict| {
+            // An arena: hello_name/hello_ver/conformance are not freed by
+            // Config.deinit (they default to literals).
+            var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+            defer arena.deinit();
+            const cfg = (if (strict) parseDSNStrict(arena.allocator(), c.dsn) else parseDSN(arena.allocator(), c.dsn)) catch |err| {
+                std.debug.print("{s}(\"{s}\") failed: {s}\n", .{ if (strict) "parseDSNStrict" else "parseDSN", c.dsn, @errorName(err) });
+                return err;
+            };
+            errdefer std.debug.print("{s}(\"{s}\") parsed wrong\n", .{ if (strict) "parseDSNStrict" else "parseDSN", c.dsn });
+            try std.testing.expectEqualStrings(c.host, cfg.host);
+            try std.testing.expectEqual(c.port, cfg.port);
+            try std.testing.expectEqual(c.transport, cfg.transport);
+            if (c.graph) |g| {
+                try std.testing.expectEqualStrings(g, cfg.graph orelse return error.GraphMissing);
+            } else try std.testing.expectEqual(@as(?[]const u8, null), cfg.graph);
+        }
+    }
+}
