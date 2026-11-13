@@ -524,6 +524,19 @@ pub fn build(b: *std.Build) void {
     const ca_step = b.step("test-ca-bundle", "Test bounded owned QUIC CA bundles");
     ca_step.dependOn(&run_ca_tests.step);
 
+    const identity_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/client_identity.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    identity_tests.root_module.addImport("quic", quic_mod);
+    const run_identity_tests = b.addRunArtifact(identity_tests);
+    test_step.dependOn(&run_identity_tests.step);
+    const identity_step = b.step("test-client-identity", "Test owned client certificate and key loading for mutual TLS");
+    identity_step.dependOn(&run_identity_tests.step);
+
     // Exercise the non-FIPS backend with real OS entropy on each native target.
     const entropy_tests = b.addTest(.{
         .root_module = b.createModule(.{
