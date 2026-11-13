@@ -867,6 +867,24 @@ pub fn build(b: *std.Build) void {
     const client_cert_step = b.step("test-client-cert-presentation", "Test that a client certificate is presented over QUIC (SONNY-6457)");
     client_cert_step.dependOn(&run_client_cert_tests.step);
 
+    // SONNY-6494: a GeodeClient dials an IPv6 server (endpoint family, bracketed
+    // dial address, IPv4-preferred name resolution) over a real loopback QUIC
+    // server.
+    const ipv6_dial_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/ipv6_dial_test.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    ipv6_dial_tests.root_module.addImport("geode_client", geode_client_mod);
+    ipv6_dial_tests.root_module.addImport("quic", quic_mod);
+    linkSystemDeps(ipv6_dial_tests, target);
+    const run_ipv6_dial_tests = b.addRunArtifact(ipv6_dial_tests);
+    test_step.dependOn(&run_ipv6_dial_tests.step);
+    const ipv6_dial_step = b.step("test-ipv6-dial", "Test that the client reaches a QUIC server on an IPv6 address (SONNY-6494)");
+    ipv6_dial_step.dependOn(&run_ipv6_dial_tests.step);
+
     // Test geode_client module — DELETED 2026-05-01. Previously this
     // block did `b.addTest(.{ .root_module = geode_client_mod })`
     // followed by `linkSystemDeps(client_tests, target)`. Because
