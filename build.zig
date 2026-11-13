@@ -884,6 +884,16 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_ipv6_dial_tests.step);
     const ipv6_dial_step = b.step("test-ipv6-dial", "Test that the client reaches a QUIC server on an IPv6 address (SONNY-6494)");
     ipv6_dial_step.dependOn(&run_ipv6_dial_tests.step);
+    const dial_host_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/dial_host.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const run_dial_host_tests = b.addRunArtifact(dial_host_tests);
+    test_step.dependOn(&run_dial_host_tests.step);
+    ipv6_dial_step.dependOn(&run_dial_host_tests.step);
 
     // Test geode_client module — DELETED 2026-05-01. Previously this
     // block did `b.addTest(.{ .root_module = geode_client_mod })`

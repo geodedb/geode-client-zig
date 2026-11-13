@@ -21,6 +21,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parse frees the credentials and graph it had already copied.
   `Config.toConnectionString` brackets an IPv6 host. `splitHostPort`,
   `parsePort`, `isIpv6Literal` and `formatHostPortAlloc` are public.
+- A `GeodeClient` reaches a QUIC server on an IPv6 address (SONNY-6494).
+  The endpoint was bound to `0.0.0.0:0` whatever the destination and the
+  dial address was formatted without brackets (`::1` became the
+  unparseable `::1:3141`). The client now resolves the host itself
+  (`src/dial_host.zig`, the same rule geode's CLI uses): an address literal
+  is dialled as written, bracketed for IPv6, from an endpoint bound to
+  `0.0.0.0:0` or `[::]:0`; a host name is looked up in both families (hosts
+  file and DNS) and its first IPv4 address wins, otherwise its first IPv6
+  address. A name the quic library could not resolve on its own (it read
+  only `/etc/hosts`) now resolves through DNS. An IPv6 zone
+  (`fe80::1%eth0`) is refused with `error.Ipv6ZoneUnsupported`: the quic
+  dialer cannot parse one.
 
 ## [0.3.15] - 2026-11-13
 
