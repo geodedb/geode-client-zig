@@ -258,7 +258,9 @@ pub const GeodeClient = struct {
         return self.last_request_id;
     }
 
-    fn ensureEndpoint(self: *GeodeClient) !void {
+    /// Create the QUIC endpoint (TLS trust anchors and client identity
+    /// loaded) without dialling; `connect` calls it.
+    pub fn ensureEndpoint(self: *GeodeClient) !void {
         if (self.endpoint != null) return;
 
         const chain = if (self.ca_cert_path) |path| try ca_bundle.load(self.allocator, path) else null;
