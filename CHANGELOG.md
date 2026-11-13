@@ -33,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only `/etc/hosts`) now resolves through DNS. An IPv6 zone
   (`fe80::1%eth0`) is refused with `error.Ipv6ZoneUnsupported`: the quic
   dialer cannot parse one.
+- Client identity loading (`ensureEndpoint` / `connect` with
+  `client_cert` / `client_key`) names each bad input and leaves no copy of
+  the private key in freed memory (SONNY-6494). A certificate without its
+  key is `error.ClientKeyMissing` and a key without its certificate
+  `error.ClientCertificateMissing` (both were
+  `error.ClientCertificateKeyMismatch`); a damaged key is
+  `error.InvalidClientKey` (was `error.UnsupportedKeyType`, and its partial
+  decode leaked). Both files are read, and the key decoded, through an
+  allocator that zeroes what it frees: the key's PEM text and base64 body
+  used to stay in two or three freed buffers in ReleaseFast/ReleaseSmall
+  builds, also when the key file was given as the certificate. The key is
+  decoded locally instead of by `quic.pem.parsePrivateKey`, with the same
+  accepted formats (SEC1 EC, PKCS#1 RSA, PKCS#8).
 
 ### Changed
 

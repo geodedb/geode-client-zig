@@ -25,34 +25,113 @@ pub const ClientIdentity = struct {
 };
 
 /// Load a PEM client certificate and private key (EC, RSA or PKCS#8).
-/// null when neither path is given; error.ClientCertificateKeyMismatch when
-/// only one is. A missing, unreadable or unparseable file is an error, never
+/// null when neither path is given; error.ClientKeyMissing for a
+/// certificate without its key and error.ClientCertificateMissing for a key
+/// without its certificate, before any file is opened. A missing or
+/// unreadable file keeps its filesystem error (FileNotFound, AccessDenied,
+/// ...); a certificate file without a certificate is NoCertificateFound, a
+/// key file without a supported key is UnsupportedKeyType, a damaged key is
+/// InvalidClientKey, and a file over max_file_bytes is StreamTooLong. Never
 /// a connection without the certificate the caller asked to present.
+///
+/// SONNY-6494: both files are read, and the key decoded, through an
+/// allocator that zeroes every buffer it frees, so no copy of the key (the
+/// file text, a buffer outgrown while reading, the base64 body, a partial
+/// decode) is left in freed memory on any path. A key file given as the
+/// certificate is read the same way.
 pub fn load(allocator: std.mem.Allocator, cert_path: ?[]const u8, key_path: ?[]const u8) !?ClientIdentity {
-    if ((cert_path == null) != (key_path == null)) return error.ClientCertificateKeyMismatch;
+    if (cert_path != null and key_path == null) return error.ClientKeyMissing;
+    if (cert_path == null and key_path != null) return error.ClientCertificateMissing;
     const cert_p = cert_path orelse return null;
     const io = std.Io.Threaded.global_single_threaded.io();
+    var zeroing: ZeroingAllocator = .{ .child = allocator };
+    const zalloc = zeroing.allocator();
 
-    const cert_pem = try std.Io.Dir.cwd().readFileAlloc(io, cert_p, allocator, .limited(max_file_bytes));
-    defer allocator.free(cert_pem);
+    const cert_pem = try std.Io.Dir.cwd().readFileAlloc(io, cert_p, zalloc, .limited(max_file_bytes));
+    defer zalloc.free(cert_pem);
     const cert_der = try quic.pem.parseCertificate(allocator, cert_pem);
     errdefer allocator.free(cert_der);
     if (cert_der.len == 0) return error.InvalidClientCertificate;
 
-    const key_pem = try std.Io.Dir.cwd().readFileAlloc(io, key_path.?, allocator, .limited(max_file_bytes));
-    defer {
-        std.crypto.secureZero(u8, key_pem);
-        allocator.free(key_pem);
-    }
-    const key_der = try quic.pem.parsePrivateKey(allocator, key_pem);
-    errdefer {
-        std.crypto.secureZero(u8, key_der);
-        allocator.free(key_der);
-    }
-    if (key_der.len == 0) return error.InvalidClientKey;
-
+    const key_pem = try std.Io.Dir.cwd().readFileAlloc(io, key_path.?, zalloc, .limited(max_file_bytes));
+    defer zalloc.free(key_pem);
+    const key_der = try decodePrivateKeyPem(zalloc, key_pem);
     return .{ .cert_der = cert_der, .key_der = key_der };
 }
+
+/// The PEM labels quic.pem.parsePrivateKey accepts, in its order: SEC1 EC,
+/// PKCS#1 RSA, PKCS#8.
+const key_labels = [_][]const u8{ "EC PRIVATE KEY", "RSA PRIVATE KEY", "PRIVATE KEY" };
+
+/// Decode the first supported private key block of `pem` to DER. Every
+/// intermediate buffer comes from (and returns to) `zalloc`, which zeroes
+/// what it frees; quic.pem.parsePrivateKey frees its base64 copy without
+/// zeroing and leaks its output when the base64 does not decode.
+fn decodePrivateKeyPem(zalloc: std.mem.Allocator, pem: []const u8) ![]u8 {
+    inline for (key_labels) |label| {
+        const begin = "-----BEGIN " ++ label ++ "-----";
+        const end = "-----END " ++ label ++ "-----";
+        if (std.mem.indexOf(u8, pem, begin)) |start| {
+            const body = pem[start + begin.len ..];
+            const body_len = std.mem.indexOf(u8, body, end) orelse return error.InvalidClientKey;
+            return decodeBase64Body(zalloc, body[0..body_len]);
+        }
+    }
+    return error.UnsupportedKeyType;
+}
+
+fn decodeBase64Body(zalloc: std.mem.Allocator, body: []const u8) ![]u8 {
+    const b64 = try zalloc.alloc(u8, body.len);
+    defer zalloc.free(b64);
+    var n: usize = 0;
+    for (body) |c| switch (c) {
+        '\n', '\r', ' ', '\t' => {},
+        else => {
+            b64[n] = c;
+            n += 1;
+        },
+    };
+    if (n == 0) return error.InvalidClientKey;
+    const decoder = std.base64.standard.Decoder;
+    const der_len = decoder.calcSizeForSlice(b64[0..n]) catch return error.InvalidClientKey;
+    const der = try zalloc.alloc(u8, der_len);
+    errdefer zalloc.free(der);
+    decoder.decode(der, b64[0..n]) catch return error.InvalidClientKey;
+    if (der.len == 0) return error.InvalidClientKey;
+    return der;
+}
+
+/// Forwards to `child` and zeroes every buffer before freeing it. Shrinking
+/// in place and remap are declined, so a buffer that moves or shrinks is
+/// copied and its old memory comes back through `free`.
+const ZeroingAllocator = struct {
+    child: std.mem.Allocator,
+
+    fn allocator(self: *ZeroingAllocator) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const self: *ZeroingAllocator = @ptrCast(@alignCast(ctx));
+        return self.child.rawAlloc(len, alignment, ra);
+    }
+
+    fn resize(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ra: usize) bool {
+        const self: *ZeroingAllocator = @ptrCast(@alignCast(ctx));
+        if (new_len < memory.len) return false;
+        return self.child.rawResize(memory, alignment, new_len, ra);
+    }
+
+    fn remap(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize, _: usize) ?[*]u8 {
+        return null;
+    }
+
+    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ra: usize) void {
+        const self: *ZeroingAllocator = @ptrCast(@alignCast(ctx));
+        std.crypto.secureZero(u8, memory);
+        self.child.rawFree(memory, alignment, ra);
+    }
+};
 
 /// Put `identity` in the client fields of `cfg`, and clear the server-only
 /// `cert_path` / `key_path`.
