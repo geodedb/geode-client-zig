@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-11-13
+
 ### Fixed
 
 - Isolate external hook tools from inherited Git repository state while preserving the staged TODO check (SONNY-4778).
