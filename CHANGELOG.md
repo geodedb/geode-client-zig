@@ -34,6 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`fe80::1%eth0`) is refused with `error.Ipv6ZoneUnsupported`: the quic
   dialer cannot parse one.
 
+### Changed
+
+- `Pool` takes its monotonic clock from a `now_ms` field (default: the
+  platform's awake clock) and counts completed idle-sweeper passes in
+  `sweeps`; `PooledConnection` gains `acquireAt` / `releaseAt` /
+  `isIdleExpiredAt`. The idle-sweeper test drives expiry with a test clock
+  and waits for sweeps instead of sleeping 80 ms and hoping two sweeps ran;
+  it failed on a loaded macOS runner (SONNY-6494). It now also proves that
+  an idle connection exactly at the threshold, and one in use, are kept.
+
 ## [0.3.15] - 2026-11-13
 
 ### Fixed
