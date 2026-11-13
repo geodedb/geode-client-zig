@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `parseDSN` / `parseDSNStrict` follow one host grammar, the one geode uses
+  (docs/DSN.md, "Host Specification"; SONNY-6494): `host`, `host:port`,
+  `[ipv6]`, `[ipv6]:port`, with an optional zone (`[fe80::1%eth0]:3141`).
+  An unbracketed IPv6 host (`::1` was read as host `:` port 1), anything but
+  `:port` after `]` (`[::1]3141` was read as `::1` on the default port),
+  brackets around anything but an IPv6 literal, and an empty host are
+  `error.InvalidDSN`. A port that is not 1-5 digits up to 65535 (`http`,
+  `+80`, `3_141`, empty, 70000) is `error.InvalidPort` in both modes: the
+  lenient `parseDSN` no longer replaces it with the default port. A failed
+  parse frees the credentials and graph it had already copied.
+  `Config.toConnectionString` brackets an IPv6 host. `splitHostPort`,
+  `parsePort`, `isIpv6Literal` and `formatHostPortAlloc` are public.
+
 ## [0.3.15] - 2026-11-13
 
 ### Fixed
