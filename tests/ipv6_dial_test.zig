@@ -89,7 +89,18 @@ fn makePki() !Pki {
     try runOpenssl(&.{ "openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", ca_key });
     try runOpenssl(&.{ "openssl", "req", "-sha256", "-x509", "-new", "-key", ca_key, "-days", "1", "-subj", "/CN=geode-ipv6-test-ca", "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-out", ca_crt });
     try runOpenssl(&.{ "openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", srv_key });
-    try runOpenssl(&.{ "openssl", "req", "-sha256", "-x509", "-new", "-key", srv_key, "-CA", ca_crt, "-CAkey", ca_key, "-days", "1", "-subj", "/CN=geode-ipv6-test-server", "-addext", "subjectAltName=IP:::1,IP:127.0.0.1,DNS:localhost,DNS:ip6-localhost", "-addext", "basicConstraints=critical,CA:FALSE", "-out", srv_crt });
+    // CSR + `x509 -req` rather than `req -x509 -CA`: the latter is OpenSSL 3
+    // only, and macOS ships LibreSSL.
+    const srv_csr = try pki.path("server.csr");
+    defer gpa.free(srv_csr);
+    const srv_ext = try pki.path("server.ext");
+    defer gpa.free(srv_ext);
+    try std.Io.Dir.cwd().writeFile(io, .{
+        .sub_path = srv_ext,
+        .data = "subjectAltName=IP:::1,IP:127.0.0.1,DNS:localhost,DNS:ip6-localhost\nbasicConstraints=critical,CA:FALSE\n",
+    });
+    try runOpenssl(&.{ "openssl", "req", "-sha256", "-new", "-key", srv_key, "-subj", "/CN=geode-ipv6-test-server", "-out", srv_csr });
+    try runOpenssl(&.{ "openssl", "x509", "-req", "-sha256", "-in", srv_csr, "-CA", ca_crt, "-CAkey", ca_key, "-set_serial", "2", "-days", "1", "-extfile", srv_ext, "-out", srv_crt });
 
     const crt_pem = try std.Io.Dir.cwd().readFileAlloc(io, srv_crt, gpa, .limited(1024 * 1024));
     defer gpa.free(crt_pem);
