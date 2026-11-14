@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.16] - 2026-11-13
+
+### Changed
+
+- quic v0.1.51: finished streams are retired and no longer resent, idle
+  connections send nothing, large single-stream transfers no longer crawl,
+  a failed connect no longer leaves a freed connection registered, and
+  final-size / flow-control violations close the connection (SONNY-6478).
+
 ### Fixed
 
 - `parseDSN` / `parseDSNStrict` follow one host grammar, the one geode uses
