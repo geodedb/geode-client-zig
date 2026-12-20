@@ -303,16 +303,16 @@ test "integration: arithmetic expressions" {
     var ctx = try TestContext.init(std.testing.allocator);
     defer ctx.deinit();
 
-    // SUM and PRODUCT are reserved words (ISO/IEC 39075:2024 21.3); geode
-    // refuses them as plain aliases (42000), so they are delimited.
-    var result = try ctx.query("RETURN 2 + 3 AS `sum`, 10 - 4 AS diff, 3 * 4 AS `product`");
+    // Use nonreserved aliases: the pinned server rejects backtick delimiters.
+    // This test exercises arithmetic, not identifier quoting.
+    var result = try ctx.query("RETURN 2 + 3 AS sum_value, 10 - 4 AS diff, 3 * 4 AS product_value");
     defer result.deinit();
 
     try std.testing.expect(!result.hasError());
 
-    const sum = getRowValue(result, 0, "sum") orelse return error.InvalidResponse;
+    const sum = getRowValue(result, 0, "sum_value") orelse return error.InvalidResponse;
     const diff = getRowValue(result, 0, "diff") orelse return error.InvalidResponse;
-    const product = getRowValue(result, 0, "product") orelse return error.InvalidResponse;
+    const product = getRowValue(result, 0, "product_value") orelse return error.InvalidResponse;
 
     try std.testing.expectEqual(@as(i64, 5), sum.int_val.?);
     try std.testing.expectEqual(@as(i64, 6), diff.int_val.?);
