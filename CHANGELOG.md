@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.22] - 2026-12-15
+
+### Changed
+
+- Converge QUIC, TLS, DNS, UUID, auth, GQL and OTel dependencies with Geode
+  for SONNY-6477. The dependency graph includes one version of each package,
+  including the transitive gRPC dependency; no client API change.
+
 ## [0.3.21] - 2026-11-18
 
 ### Changed
