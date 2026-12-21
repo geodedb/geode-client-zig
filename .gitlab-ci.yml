@@ -5,7 +5,7 @@
 # Dependencies are resolved via build.zig.zon git URLs (no manual cloning).
 #
 # Pipeline stages:
-#   0. prepare  - Cached Zig toolchain
+#   0. prepare  - Check pinned Zig toolchain
 #   1. lint     - Code formatting checks
 #   2. build    - Compile the library
 #   3. test     - Unit tests and fuzz tests
@@ -23,7 +23,7 @@
 variables:
   ZIG_VERSION: "0.16.0"
   ZIG_GLOBAL_CACHE_DIR: "$CI_PROJECT_DIR/.zig-global-cache"
-  ZIG_TARBALL_SHA256_X86_64: "70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00"
+  ZIG_IMAGE: "registry.devnw.com/geode/geode/zig:0.16.0@sha256:15b00d92c03b69ce81ab45f77caa52482c95f1c0d7f98101936b130783bb9928"
   GEODE_IMAGE: "geodedb/geode:0.8.22@sha256:867d93375470fd18c60336036196a9ef9715a1922e063e8787dc05d8e798ddce"
 
 default:
@@ -98,15 +98,11 @@ sbom-scan:
 # =============================================================================
 
 .setup-zig:
-  # The installer selects the x86_64 Zig archive.
-  tags: [container-build, linux, amd64]
-  image: "ubuntu:26.04"
-  variables:
-    ZIG_VERSION: "0.16.0"
+  # Geode's pinned toolchain includes Git, curl, xz and OpenSSL headers.
+  # These Linux jobs run without installing packages into the runner image.
+  tags: [company, linux, amd64]
+  image: $ZIG_IMAGE
   cache:
-    - key: "zig-toolchain-${ZIG_VERSION}-linux-amd64-verified"
-      paths: ["zig-${ZIG_VERSION}/"]
-      policy: pull
     - key:
         prefix: "zig-compile-${ZIG_VERSION}-linux-amd64-${CI_JOB_NAME}"
         files: [build.zig.zon, .gitlab-ci.yml]
@@ -115,56 +111,28 @@ sbom-scan:
     - |
       size=$(du -sm .zig-cache .zig-global-cache 2>/dev/null | awk '{sum += $1} END {print sum+0}')
       if [ "$size" -gt 2048 ]; then rm -rf .zig-cache .zig-global-cache; fi
-  before_script:
+  before_script: &check-zig
     - set -o pipefail
-    - apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils git libssl-dev
-    # Install the checksum-verified Zig toolchain, reused across jobs
-    - |
-      if [ ! -f "zig-${ZIG_VERSION}/zig" ]; then
-        MAJOR=$(echo $ZIG_VERSION | cut -d. -f1)
-        MINOR=$(echo $ZIG_VERSION | cut -d. -f2)
-        if [ "$MAJOR" -eq 0 ] && [ "$MINOR" -lt 15 ]; then
-          ARCHIVE_NAME="zig-linux-x86_64-${ZIG_VERSION}"
-        else
-          ARCHIVE_NAME="zig-x86_64-linux-${ZIG_VERSION}"
-        fi
-        TARBALL="${ARCHIVE_NAME}.tar.xz"
-        curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/${TARBALL}" -o "$TARBALL"
-        echo "${ZIG_TARBALL_SHA256_X86_64}  ${TARBALL}" | sha256sum --check --strict
-        tar -xJf "$TARBALL"
-        mv "${ARCHIVE_NAME}" "zig-${ZIG_VERSION}"
-        rm -f "$TARBALL"
-      fi
-    - export PATH="$PWD/zig-${ZIG_VERSION}:$PATH"
-    - zig version
+    - test "$(zig version)" = "$ZIG_VERSION"
 
-# =============================================================================
-# Build Stage
-# =============================================================================
-
-# A single writer fills the toolchain cache; the build/test jobs only restore it.
 prepare-zig:
   extends: .setup-zig
   stage: prepare
+  cache: []
   script:
     - zig version
-  cache:
-    key: "zig-toolchain-${ZIG_VERSION}-linux-amd64-verified"
-    paths: ["zig-${ZIG_VERSION}/"]
-    policy: pull-push
   after_script: []
 
 zig-format:
-  cache:
-    key: "zig-toolchain-${ZIG_VERSION}-linux-amd64-verified"
-    paths: ["zig-${ZIG_VERSION}/"]
-    policy: pull
+  image: $ZIG_IMAGE
+  tags: [company, linux, amd64]
+  before_script: *check-zig
+  cache: []
 
 build:
   extends: .setup-zig
   stage: build
   script:
-    - export PATH="$PWD/zig-${ZIG_VERSION}:$PATH"
     - zig build
   artifacts:
     paths:
@@ -179,8 +147,7 @@ test:
   extends: .setup-zig
   stage: test
   script:
-    - export PATH="$PWD/zig-${ZIG_VERSION}:$PATH"
-    - zig build test --summary all 2>&1 | tee test-output.txt
+    - zig build -j4 test --summary all 2>&1 | tee test-output.txt
   artifacts:
     paths:
       - test-output.txt
@@ -192,8 +159,7 @@ test-fuzz:
   stage: test
   timeout: 15m
   script:
-    - export PATH="$PWD/zig-${ZIG_VERSION}:$PATH"
-    - zig build test-fuzz 2>&1 | tee fuzz-test-output.txt
+    - zig build -j4 test-fuzz 2>&1 | tee fuzz-test-output.txt
   artifacts:
     paths:
       - fuzz-test-output.txt
@@ -206,6 +172,7 @@ test-fuzz:
 
 integration-tests:
   extends: .setup-zig
+  tags: [container-build, linux, amd64]
   stage: integration
   variables:
     SERVICE_PORT: "3141"
@@ -231,7 +198,6 @@ integration-tests:
         - --data-dir
         - /data
   script:
-    - export PATH="$PWD/zig-${ZIG_VERSION}:$PATH"
     - |
       echo "Waiting for Geode service to be ready (timeout: ${STARTUP_TIMEOUT}s)..."
       ELAPSED=0
@@ -302,7 +268,6 @@ release-build:
   extends: .setup-zig
   stage: build
   script:
-    - export PATH="$PWD/zig-${ZIG_VERSION}:$PATH"
     - zig build -Doptimize=ReleaseSafe
   artifacts:
     paths:
