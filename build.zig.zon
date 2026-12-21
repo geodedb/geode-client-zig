@@ -1,6 +1,6 @@
 .{
     .name = .geode_client_zig,
-    .version = "0.3.22",
+    .version = "0.3.23",
     .fingerprint = 0x13ee9771571b2bf3,
     .minimum_zig_version = "0.16.0",
     .paths = .{
@@ -90,14 +90,14 @@
             // 2026-11-18: v0.1.57 (7bdc807, SONNY-6737) — after a partial sendBatch
             // every paced datagram is sent exactly once (none freed unsent, none
             // sent twice). Same otel v0.1.30 tree. Lockstep with geode.
-            .url = "git+https://gitlab.com/devnw/zig/quic.git?ref=v0.1.58#c3f619a7f2cb2a97286ba276093a942530ce554a",
-            .hash = "quic-0.1.58-gBIqUQ2LRwBDcEjU-AOA6f1QYego79nvu9CBoXrJQEsJ",
+            .url = "git+https://gitlab.devnw.com/zig/quic.git?ref=v0.1.60#00a20270b19249fc1a1e3a155f0099b6ee045581",
+            .hash = "quic-0.1.60-gBIqUcYSSQDuqJxL-jxDbPUZpUw3Il3TrbSRI8Ijoveh",
         },
         // TLS 1.3 library for QUIC (must match the version quic v0.1.33 uses)
         // 2026-06-23: v0.1.16 — FIPS stack: tls gains OpenSSL FIPS backend wiring.
         .tls = .{
-            .url = "git+https://gitlab.com/devnw/zig/tls.git?ref=v0.1.29#1680af4488706a01bfdd30fdb18495e8fc960095",
-            .hash = "tls-0.1.29-mtEaLO8yKwApUlhrmBsRb0VyVwHeWNRD1e7dpWgnQStd",
+            .url = "git+https://gitlab.devnw.com/zig/tls.git?ref=v0.1.31#584e876bb0d52d43ec7d367e051fa63eb2a58a61",
+            .hash = "tls-0.1.31-mtEaLGp6KwCAf--d9SMwI6WsfEhUWwB6pARKH9Ok6NAe",
         },
         // =======================================================================
         // Foundation Libraries
@@ -105,33 +105,33 @@
 
         // DNS resolution - RFC 1035 compliant with caching and DoT/DoH/DoQ
         .dns = .{
-            .url = "git+https://gitlab.com/devnw/zig/dns.git?ref=v0.1.30#555051628824467b03b7ec068d64e3cce659aa5d",
-            .hash = "dns-0.1.30-x4U-zSeCGAAZl6Yh2VoL3FyStNweINAHy2rgUNeAumOo",
+            .url = "git+https://gitlab.devnw.com/zig/dns.git?ref=v0.1.31#372a4b00ed5bcb59cf0babfbbc15013693b5493c",
+            .hash = "dns-0.1.31-x4U-zQeKGACustU2xp5l4gLh14uB-4JVqn6kg2U6VoLN",
         },
         // JSON parser/encoder - RFC 8259 compliant
         .json = .{
-            .url = "git+https://gitlab.com/devnw/zig/json.git?ref=v0.1.21#a73791a1fe2365949db02ba7eb5a4fb91fdd7f69",
-            .hash = "json-0.1.21-tOue4YaW6ACrNXeY2rLSDiON1ZH5jRpB_riq5dqzbKyP",
+            .url = "git+https://gitlab.devnw.com/zig/json.git?ref=v0.1.23#7151bc2cc2b58a9e509da26070c1899b0b496496",
+            .hash = "json-0.1.23-tOue4V7G6ADvLFg-QUS4TpKTBA-m95OU0sjlWQN26635",
         },
         // Configuration management - XDG compliant, multi-format
         .config = .{
-            .url = "git+https://gitlab.com/devnw/zig/config.git?ref=v0.1.19#25a1eba6d04340ec2b9a6f8efd22bec9d488c6ef",
-            .hash = "config-0.1.19-TiLumvqyDABNujdbGvFqsIj3aAt7LdDphgGhqdU31Y3q",
+            .url = "git+https://gitlab.devnw.com/zig/config.git?ref=v0.1.20#d46af517f21314690c350ac16ebca690da46c05b",
+            .hash = "config-0.1.20-TiLumvqyDAA6RtWc00BlWWciRSr4dzKyerDgEBzZQmxq",
         },
         // Structured logging - slog-style with multiple handlers
         .slog = .{
-            .url = "git+https://gitlab.com/devnw/zig/slog.git?ref=v0.1.16#b525a9e1784be2bc9d1c61da724deae84b514310",
-            .hash = "slog-0.1.16-SamED1H5BwCeK8xauLkBgS6gCBEgN6wWnhSLWW2tbPZy",
+            .url = "git+https://gitlab.devnw.com/zig/slog.git?ref=v0.1.17#2c039670c4c957a9647add4a4087449991355d77",
+            .hash = "slog-0.1.17-SamED1H5BwBQOxUavI5t7vh7xHt9Hwer8NMlp1McD8H0",
         },
         // URI/URL parsing - RFC 3986 compliant
         .uri = .{
-            .url = "git+https://gitlab.com/devnw/zig/uri.git?ref=v0.1.17#5dcd7d203ad3b81de01a31c28e8c396f45c6b50e",
-            .hash = "uri-0.1.17-zVvOseOkAgC_LhhYsTrPtJvjRDPzhvL4hJLoEDA2XwdW",
+            .url = "git+https://gitlab.devnw.com/zig/uri.git?ref=v0.1.18#92483b588e394326f2d29e72dd357b906b71eacd",
+            .hash = "uri-0.1.18-zVvOseOkAgA8gA9iSAe4bSV1b7KYV5jF4seTe35Gu5LJ",
         },
         // Unicode string library with SIMD acceleration
         .strings = .{
-            .url = "git+https://gitlab.com/devnw/zig/strings.git?ref=v0.1.7#c43105f1b847aeecc081279675482599f17bd3a9",
-            .hash = "strings-0.1.7-adMOtbcoYwAaTh4bv0HI7C53-uDwzrQQBQyJmpCNLltw",
+            .url = "git+https://gitlab.devnw.com/zig/strings.git?ref=v0.7.1#eaa7bc5ac25c09450efbcd5a118105cbc2b7b76f",
+            .hash = "strings-0.7.1-adMOtWOO8QAod9oV2n5VBP91Ket9b8m20xCUg0HzCwWo",
         },
 
         // =======================================================================
@@ -140,13 +140,13 @@
 
         // UUID - RFC 9562 compliant (V1-V8), k-sortable V7
         .uuid = .{
-            .url = "git+https://gitlab.com/devnw/zig/uuid.git?ref=v0.1.11#517b5d4558e4e4b2d21a9e60e41300fa25534258",
-            .hash = "uuid-0.1.11-tL1irtrnHADUw5wljL5_GyoQWf9B8sBeeetT_CFG0BhK",
+            .url = "git+https://gitlab.devnw.com/zig/uuid.git?ref=v0.1.12#b60c9e509c0bb9825032551ecd53523c06139f6f",
+            .hash = "uuid-0.1.12-tL1iri_oHACi7ySwpVBh8w53ajqUPGl7ERgs0jcNyflp",
         },
         // Auth - HMAC chain, API keys, TOTP/MFA primitives
         .auth = .{
-            .url = "git+https://gitlab.com/devnw/zig/auth.git?ref=v0.1.24#4be5a988eef6d30026f64207f35a785aa6c6d81a",
-            .hash = "auth-0.1.24-W76ZZzjwAgDzl1ib6YIkBy4hHiwHsj2QHnXSlwVhLcFB",
+            .url = "git+https://gitlab.devnw.com/zig/auth.git?ref=v0.1.25#f8390fd2704c72e0b4411de884b7b63cb1adadef",
+            .hash = "auth-0.1.25-W76ZZzjwAgCgGU57NwO_HBlboA6FiV0DUkc2tvhP85Gb",
         },
         // Advanced Types - Network, vector, geographic, URL, range value types
         .advanced_types = .{
@@ -155,13 +155,13 @@
         },
         // GQL - ISO/IEC 39075:2024 Graph Query Language front-end (lexer, parser, AST)
         .gql = .{
-            .url = "git+https://gitlab.com/devnw/zig/gql.git?ref=v0.1.24#88a3a13686df97fc828a072fb89ecd741c03091e",
-            .hash = "gql-0.1.24-T1ANDcpWDACUydC8RwX7htyRkoOLNxET2Eb-dEV3Ize1",
+            .url = "git+https://gitlab.devnw.com/zig/gql.git?ref=v0.1.25#e189ed520e05b3753379df27489383568ca718ee",
+            .hash = "gql-0.1.25-T1ANDcpWDACjOAHdX47isj9AGjlYzmb6eV53D6l9lCiy",
         },
         // Metrics - Counters, gauges, histograms, Prometheus export
         .metrics = .{
-            .url = "git+https://gitlab.com/devnw/zig/metrics.git?ref=v0.1.10#bac700e8655c01891a0c23801f86a0a0adf484a8",
-            .hash = "metrics-0.1.10-uPGXFvohAwDdPQYEp_QXrbFU69uLrYNiBCeN1jzdqj8p",
+            .url = "git+https://gitlab.devnw.com/zig/metrics.git?ref=v0.1.11#30adeaa3aaac453a7936dad7daa0b310e6e30607",
+            .hash = "metrics-0.1.11-uPGXFvohAwADeVZJmhWug7utsmYZzBtzq9OUzmA1dr84",
         },
         // Thread Pool - direct (replaces the concurrency wrapper).
         // PINNED to the commit that transitive deps (quic, dns, gql,
@@ -169,8 +169,8 @@
         // Otherwise zig errors with "file exists in modules
         // build_options and build_options0".
         .thread_pool = .{
-            .url = "git+https://gitlab.com/devnw/zig/thread-pool.git?ref=v0.2.11#666b7ac0cc8b92d5773df5e79ea4fd421bd77e99",
-            .hash = "thread_pool-0.2.11-11B1Bk2GegC5mn18xNrkmF0lMrgrWqijO7PXmftrkuSe",
+            .url = "git+https://gitlab.devnw.com/zig/thread-pool.git?ref=v0.2.12#b748ea2d92f93a5a6d3d06a09ab68d826843dc4c",
+            .hash = "thread_pool-0.2.12-11B1BhuZegCe49NH3tHneX-Q3yo4aXD4jaUJi5c654Jt",
         },
 
         // =======================================================================
@@ -213,8 +213,8 @@
         // v0.1.14, so the (lazy, -Dwith_otel) otel/tls diamond is fully
         // closed — detect-diamond-deps clean (22 packages, 0 diamonds).
         .otel = .{
-            .url = "git+https://gitlab.com/devnw/zig/otel.git?ref=v0.1.31#f254b374b66cf2b760fd0c3c7c0def876f31b5d1",
-            .hash = "otel-0.1.31-B0v3lrGuNQCr_MAGkqWs_1wPSupK-qiuZ7lShP69mqIZ",
+            .url = "git+https://gitlab.devnw.com/zig/otel.git?ref=v0.1.32#47d10f1ab666ba93381ab62b9f6832e067cb8a63",
+            .hash = "otel-0.1.32-B0v3lrGuNQCMyrDUiZAYY-i0JQE-pwxZRsnYBwbjVIKZ",
             .lazy = true,
         },
     },

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.23] - 2026-12-21
+
+### Changed
+
+- Align quic v0.1.60, tls v0.1.31, dns v0.1.31, json v0.1.23, config v0.1.20, slog v0.1.17, uri v0.1.18, strings v0.7.1, uuid v0.1.12, auth v0.1.25, gql v0.1.25, metrics v0.1.11, thread-pool v0.2.12, otel v0.1.32 for Geode (SONNY-6477).
+
 ## [0.3.22] - 2026-12-15
 
 ### Changed
