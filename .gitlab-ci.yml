@@ -31,6 +31,7 @@ default:
   tags:
     - company
     - linux
+    - amd64
 
 stages:
   - prepare
@@ -47,7 +48,7 @@ stages:
 # =============================================================================
 
 include:
-  - component: gitlab.com/devnw/ci-catalog/zig-test-macos@402e8986ef2d220db1c2591a461ba60850c59e5b
+  - component: gitlab.devnw.com/platform/ci-catalog/zig-test-macos@v1.66.0
     inputs:
       tags: [dedicated, macos, arm]
       zig_version: "0.16.0"
@@ -56,24 +57,32 @@ include:
       test_options: "-j2 --summary all"
       allow_failure: false
 
-  - component: gitlab.com/devnw/ci-catalog/zig-format@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/zig-format@v1.66.0
     inputs:
+      tags: [company, linux, amd64]
       zig_version: "0.16.0"
       paths: "*.zig src/*.zig tests/*.zig benchmarks/*.zig fuzz/*.zig"
       stage: lint
 
   # Security scanning
-  - component: gitlab.com/devnw/ci-catalog/security-gitleaks@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/security-gitleaks@v1.66.0
+    inputs:
+      tags: [company, linux, amd64]
 
   # SBOM generation and scanning
   # allow_failure: external syft download may fail due to DNS/network issues
-  - component: gitlab.com/devnw/ci-catalog/sbom-generate@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/sbom-generate@v1.66.0
+    inputs:
+      tags: [company, linux, amd64]
 
-  - component: gitlab.com/devnw/ci-catalog/sbom-scan@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/sbom-scan@v1.66.0
+    inputs:
+      tags: [company, linux, amd64]
 
   # Release creation
-  - component: gitlab.com/devnw/ci-catalog/release-semantic@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/release-semantic@v1.66.0
     inputs:
+      tags: [company, linux, amd64]
       release_auth: job_token
       stage: release
 
@@ -90,7 +99,7 @@ sbom-scan:
 
 .setup-zig:
   # The installer selects the x86_64 Zig archive.
-  tags: [company, linux, x86]
+  tags: [company, linux, amd64]
   image: "ubuntu:26.04"
   variables:
     ZIG_VERSION: "0.16.0"
@@ -326,7 +335,7 @@ workflow:
 hook-env-regression:
   stage: lint
   image: python:3.15-slim-bookworm
-  tags: [company, linux, x86]
+  tags: [company, linux, amd64]
   before_script:
     - apt-get update -qq && apt-get install -y --no-install-recommends git
   script:
